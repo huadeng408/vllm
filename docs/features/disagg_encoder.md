@@ -122,8 +122,15 @@ Local GPU cache events are published even when no EC connector is configured.
 `ECCPUConnector` reports its CPU region with `medium="CPU"`: `ECStored` once
 an offloaded or fetched output can be loaded, and `ECRemoved` when it is
 evicted. Resetting the encoder cache also clears this region, and the one
-`AllECCleared` covers both tiers: CPU events queued before the reset are
-dropped, and transfers still in flight at the reset report no `ECStored`.
+`AllECCleared` event covers the GPU and CPU tiers: CPU events queued before the
+reset are dropped, and transfers still in flight at the reset report no
+`ECStored`.
+
+With `ECTieringConnector` and an `fs` secondary tier, an encoder-cache reset
+does not invalidate filesystem entries. If the encoder weights change, the
+filesystem tier can still return embeddings produced before the update. Start
+the deployment with a fresh filesystem tier `root_dir` for the new weights
+instead of relying on a cache reset to clear the previous deployment's files.
 
 Events are off by default and use the `null` publisher when disabled. Subscribe
 the same way as for KV events, decoding `ECEventBatch` from
