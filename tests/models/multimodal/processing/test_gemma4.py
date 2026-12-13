@@ -469,6 +469,34 @@ def test_placeholder_str_is_replaced(model_id: str, modality: str):
     assert len(processed["mm_placeholders"][modality]) == 1
 
 
+def test_tensor_video_matches_numpy_frames():
+    ctx = build_model_context(GEMMA4_MODEL_ID, limit_mm_per_prompt={"video": 1})
+    processor = MULTIMODAL_REGISTRY.create_processor(ctx.model_config)
+    prompt = processor.info.get_hf_processor().video_token
+    frames = np.random.default_rng(0).integers(
+        0, 256, size=(2, 48, 96, 3), dtype=np.uint8
+    )
+
+    def process(video):
+        metadata = {"fps": 2.0, "frames_indices": [0, 1]}
+        mm_items = processor.info.parse_mm_data({"video": [(video, metadata)]})
+        return processor(prompt, mm_items=mm_items)
+
+    numpy_result = process(frames)
+    tensor_result = process(torch.from_numpy(frames))
+    assert tensor_result["prompt_token_ids"] == numpy_result["prompt_token_ids"]
+    numpy_video = numpy_result["mm_kwargs"]["video"][0]
+    tensor_video = tensor_result["mm_kwargs"]["video"][0]
+    for field in (
+        "pixel_values_videos",
+        "pixel_position_ids_videos",
+        "video_frame_counts",
+    ):
+        torch.testing.assert_close(
+            tensor_video[field].data, numpy_video[field].data, rtol=0, atol=0
+        )
+
+
 @pytest.mark.parametrize("model_id", [GEMMA4_MODEL_ID])
 @pytest.mark.parametrize(
     "image_kwargs",
